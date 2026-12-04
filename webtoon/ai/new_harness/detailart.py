@@ -676,7 +676,12 @@ def build_continue_prompt(direction: dict, scenes: list[dict], char: dict | None
         # 옷 상태(채팅 만화, 2026-11-19). 장면 글 단계가 장면마다 저장하고 안 바뀐 사람은 앞 장면 옷을 물려받는다.
         # 이 칸이 없으면 그림 모델이 시트의 옷으로 되돌아갔다(병원복을 입은 장면에서 시트의 토끼 후드가 나옴).
         text_all = " ".join(str(scene.get(k) or "") for k in ("where", "what", "acting", "user_text"))
-        here = {k: v for k, v in wear.items() if k in text_all} or wear
+        # 장면 글은 「코하루」처럼 이름 한쪽만 쓰는 일이 많다. 전체 이름만 찾으면 그 인물이 목록에서 빠져
+        # 시트 옷으로 되돌아갔다(2026-12-05). 괄호 꼬리표를 뗀 이름의 두 글자 이상 조각이 보여도 나온 것으로 본다.
+        def _named(k: str) -> bool:
+            parts = [p for p in re.sub(r"\(.*?\)", " ", k).split() if len(p) >= 2]
+            return k in text_all or any(p in text_all for p in parts)
+        here = {k: v for k, v in wear.items() if _named(k)} or wear
         lines += ["[옷차림 — 이 장면에서 인물이 지금 입고 있는 옷. 시트의 옷보다 먼저다]"]
         lines += [f"{k}: {v}" for k, v in here.items()]
         lines += ["  시트는 얼굴·머리·체형·문신을 맞추는 데만 쓴다. 옷은 위에 적힌 대로 그리고, 시트의 옷을 그리지 않는다. "
